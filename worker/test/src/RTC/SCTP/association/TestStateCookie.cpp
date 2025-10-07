@@ -1,4 +1,5 @@
 #include "common.hpp"
+#include "RTC/SCTP/association/NegotiatedCapabilities.hpp"
 #include "RTC/SCTP/association/StateCookie.hpp"
 #include "RTC/SCTP/common.hpp" // in worker/test/include/
 #include <catch2/catch_test_macros.hpp>
@@ -6,7 +7,7 @@
 
 using namespace RTC::SCTP;
 
-SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
+SCENARIO("SCTP State Cookie", "[sctp]")
 {
 	resetBuffers();
 
@@ -15,17 +16,18 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		// clang-format off
 		uint8_t buffer[] =
 		{
-			// Magic Value 1: 0xF109ABE4
-			0xF1, 0x09, 0xAB, 0xE4,
-			// My Verification Tag: 11223344
+			// Magic 1: 0x6D73776F726B6572
+			0x6D, 0x73, 0x77, 0x6F,
+			0x72, 0x6B, 0x65, 0x72,
+			// Local Verification Tag: 11223344
 			0x00, 0xAB, 0x41, 0x30,
-			// Peer Verification Tag: 55667788
+			// Remote Verification Tag: 55667788
 			0x03, 0x51, 0x6C, 0x4C,
-			// My Initial TSN: 12345678
+			// Local Initial TSN: 12345678
 			0x00, 0xBC, 0x61, 0x4E,
-			// Peer Initial TSN: 87654321
+			// Remote Initial TSN: 87654321
 			0x05, 0x39, 0x7F, 0xB1,
-			// My Advertised Receiver Window Credit (a_rwnd): 66666666
+			// Remote Advertised Receiver Window Credit (a_rwnd): 66666666
 			0x03, 0xF9, 0x40, 0xAA,
 			// Tie-Tag: 0xABCDEF0011223344
 			0xAB, 0xCD, 0xEF, 0x00,
@@ -35,12 +37,17 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 			// - messageInterleaving: 0
 			// - reconfig: 1
 			// - zeroChecksum: 1
-			// Magic Value 2: 0xAD81
+			// Magic 2: 0xAD81
 			0x00, 0b00001101, 0xAD, 0x81,
 			// Max Outbound Streams: 15000, Max Inbound Streams: 2500
 			0x3A, 0x98, 0x09, 0xC4
 		};
 		// clang-format on
+
+		REQUIRE(StateCookie::IsMediasoupStateCookie(buffer, sizeof(buffer)) == true);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(buffer, sizeof(buffer)) ==
+		  StateCookie::SctpImplementation::MEDIASOUP);
 
 		auto* stateCookie = StateCookie::Parse(buffer, sizeof(buffer));
 
@@ -49,12 +56,17 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		REQUIRE(stateCookie->GetLength() == StateCookie::StateCookieLength);
 		REQUIRE(stateCookie->GetBufferLength() == StateCookie::StateCookieLength);
 		REQUIRE(stateCookie->IsFrozen() == true);
-		REQUIRE(stateCookie->GetMyVerificationTag() == 11223344);
-		REQUIRE(stateCookie->GetPeerVerificationTag() == 55667788);
-		REQUIRE(stateCookie->GetMyInitialTsn() == 12345678);
-		REQUIRE(stateCookie->GetPeerInitialTsn() == 87654321);
-		REQUIRE(stateCookie->GetMyAdvertisedReceiverWindowCredit() == 66666666);
+		REQUIRE(stateCookie->GetLocalVerificationTag() == 11223344);
+		REQUIRE(stateCookie->GetRemoteVerificationTag() == 55667788);
+		REQUIRE(stateCookie->GetLocalInitialTsn() == 12345678);
+		REQUIRE(stateCookie->GetRemoteInitialTsn() == 87654321);
+		REQUIRE(stateCookie->GetRemoteAdvertisedReceiverWindowCredit() == 66666666);
 		REQUIRE(stateCookie->GetTieTag() == 0xABCDEF0011223344);
+		REQUIRE(
+		  StateCookie::IsMediasoupStateCookie(stateCookie->GetBuffer(), stateCookie->GetLength()) == true);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(stateCookie->GetBuffer(), stateCookie->GetLength()) ==
+		  StateCookie::SctpImplementation::MEDIASOUP);
 
 		auto negotiatedCapabilities = stateCookie->GetNegotiatedCapabilities();
 
@@ -76,12 +88,17 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		REQUIRE(stateCookie->GetLength() == StateCookie::StateCookieLength);
 		REQUIRE(stateCookie->GetBufferLength() == sizeof(SerializeBuffer));
 		REQUIRE(stateCookie->IsFrozen() == false);
-		REQUIRE(stateCookie->GetMyVerificationTag() == 11223344);
-		REQUIRE(stateCookie->GetPeerVerificationTag() == 55667788);
-		REQUIRE(stateCookie->GetMyInitialTsn() == 12345678);
-		REQUIRE(stateCookie->GetPeerInitialTsn() == 87654321);
-		REQUIRE(stateCookie->GetMyAdvertisedReceiverWindowCredit() == 66666666);
+		REQUIRE(stateCookie->GetLocalVerificationTag() == 11223344);
+		REQUIRE(stateCookie->GetRemoteVerificationTag() == 55667788);
+		REQUIRE(stateCookie->GetLocalInitialTsn() == 12345678);
+		REQUIRE(stateCookie->GetRemoteInitialTsn() == 87654321);
+		REQUIRE(stateCookie->GetRemoteAdvertisedReceiverWindowCredit() == 66666666);
 		REQUIRE(stateCookie->GetTieTag() == 0xABCDEF0011223344);
+		REQUIRE(
+		  StateCookie::IsMediasoupStateCookie(stateCookie->GetBuffer(), stateCookie->GetLength()) == true);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(stateCookie->GetBuffer(), stateCookie->GetLength()) ==
+		  StateCookie::SctpImplementation::MEDIASOUP);
 
 		negotiatedCapabilities = stateCookie->GetNegotiatedCapabilities();
 
@@ -105,12 +122,19 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		REQUIRE(clonedStateCookie->GetLength() == StateCookie::StateCookieLength);
 		REQUIRE(clonedStateCookie->GetBufferLength() == sizeof(CloneBuffer));
 		REQUIRE(clonedStateCookie->IsFrozen() == false);
-		REQUIRE(clonedStateCookie->GetMyVerificationTag() == 11223344);
-		REQUIRE(clonedStateCookie->GetPeerVerificationTag() == 55667788);
-		REQUIRE(clonedStateCookie->GetMyInitialTsn() == 12345678);
-		REQUIRE(clonedStateCookie->GetPeerInitialTsn() == 87654321);
-		REQUIRE(clonedStateCookie->GetMyAdvertisedReceiverWindowCredit() == 66666666);
+		REQUIRE(clonedStateCookie->GetLocalVerificationTag() == 11223344);
+		REQUIRE(clonedStateCookie->GetRemoteVerificationTag() == 55667788);
+		REQUIRE(clonedStateCookie->GetLocalInitialTsn() == 12345678);
+		REQUIRE(clonedStateCookie->GetRemoteInitialTsn() == 87654321);
+		REQUIRE(clonedStateCookie->GetRemoteAdvertisedReceiverWindowCredit() == 66666666);
 		REQUIRE(clonedStateCookie->GetTieTag() == 0xABCDEF0011223344);
+		REQUIRE(
+		  StateCookie::IsMediasoupStateCookie(
+		    clonedStateCookie->GetBuffer(), clonedStateCookie->GetLength()) == true);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(
+		    clonedStateCookie->GetBuffer(), clonedStateCookie->GetLength()) ==
+		  StateCookie::SctpImplementation::MEDIASOUP);
 
 		negotiatedCapabilities = clonedStateCookie->GetNegotiatedCapabilities();
 
@@ -126,21 +150,22 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 
 	SECTION("StateCookie::Parse() fails")
 	{
-		// Wrong Magic Value 1.
+		// Wrong Magic 1.
 		// clang-format off
 		uint8_t buffer1[] =
 		{
-			// Magic Value 1: 0xF109ABE5 (instead of 0xF109ABE4)
-			0xF1, 0x09, 0xAB, 0xE5,
-			// My Verification Tag: 11223344
+			// Magic 1: 0x6D73776F726B6573 (wrong)
+			0x6D, 0x73, 0x77, 0x6F,
+			0x72, 0x6B, 0x65, 0x73,
+			// Local Verification Tag: 11223344
 			0x00, 0xAB, 0x41, 0x30,
-			// Peer Verification Tag: 55667788
+			// Remote Verification Tag: 55667788
 			0x03, 0x51, 0x6C, 0x4C,
-			// My Initial TSN: 12345678
+			// Local Initial TSN: 12345678
 			0x00, 0xBC, 0x61, 0x4E,
-			// Peer Initial TSN: 87654321
+			// Remote Initial TSN: 87654321
 			0x05, 0x39, 0x7F, 0xB1,
-			// My Advertised Receiver Window Credit (a_rwnd): 66666666
+			// Remote Advertised Receiver Window Credit (a_rwnd): 66666666
 			0x03, 0xF9, 0x40, 0xAA,
 			// Tie-Tag: 0xABCDEF0011223344
 			0xAB, 0xCD, 0xEF, 0x00,
@@ -150,30 +175,35 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 			// - messageInterleaving: 0
 			// - reconfig: 1
 			// - zeroChecksum: 1
-			// Magic Value 2: 0xAD81
+			// Magic 2: 0xAD81
 			0x00, 0b00001101, 0xAD, 0x81,
 			// Max Outbound Streams: 15000, Max Inbound Streams: 2500
 			0x3A, 0x98, 0x09, 0xC4
 		};
 		// clang-format on
 
+		REQUIRE(StateCookie::IsMediasoupStateCookie(buffer1, sizeof(buffer1)) == false);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(buffer1, sizeof(buffer1)) ==
+		  StateCookie::SctpImplementation::UNKNOWN);
 		REQUIRE(!StateCookie::Parse(buffer1, sizeof(buffer1)));
 
-		// Wrong Magic Value 2.
+		// Wrong Magic 2.
 		// clang-format off
 		uint8_t buffer2[] =
 		{
-			// Magic Value 1: 0xF109ABE4
-			0xF1, 0x09, 0xAB, 0xE4,
-			// My Verification Tag: 11223344
+			// Magic 1: 0x6D73776F726B6572
+			0x6D, 0x73, 0x77, 0x6F,
+			0x72, 0x6B, 0x65, 0x72,
+			// Local Verification Tag: 11223344
 			0x00, 0xAB, 0x41, 0x30,
-			// Peer Verification Tag: 55667788
+			// Remote Verification Tag: 55667788
 			0x03, 0x51, 0x6C, 0x4C,
-			// My Initial TSN: 12345678
+			// Local Initial TSN: 12345678
 			0x00, 0xBC, 0x61, 0x4E,
-			// Peer Initial TSN: 87654321
+			// Remote Initial TSN: 87654321
 			0x05, 0x39, 0x7F, 0xB1,
-			// My Advertised Receiver Window Credit (a_rwnd): 66666666
+			// Remote Advertised Receiver Window Credit (a_rwnd): 66666666
 			0x03, 0xF9, 0x40, 0xAA,
 			// Tie-Tag: 0xABCDEF0011223344
 			0xAB, 0xCD, 0xEF, 0x00,
@@ -183,30 +213,35 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 			// - messageInterleaving: 0
 			// - reconfig: 1
 			// - zeroChecksum: 1
-			// Magic Value 2: 0xAD82 (instead of 0xAD81)
+			// Magic 2: 0xAD82 (instead of 0xAD81)
 			0x00, 0b00001101, 0xAD, 0x82,
 			// Max Outbound Streams: 15000, Max Inbound Streams: 2500
 			0x3A, 0x98, 0x09, 0xC4
 		};
 		// clang-format on
 
+		REQUIRE(StateCookie::IsMediasoupStateCookie(buffer2, sizeof(buffer2)) == false);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(buffer2, sizeof(buffer2)) ==
+		  StateCookie::SctpImplementation::MEDIASOUP);
 		REQUIRE(!StateCookie::Parse(buffer2, sizeof(buffer2)));
 
 		// Buffer too big.
 		// clang-format off
 		uint8_t buffer3[] =
 		{
-			// Magic Value 1: 0xF109ABE4
-			0xF1, 0x09, 0xAB, 0xE4,
-			// My Verification Tag: 11223344
+			// Magic 1: 0x6D73776F726B6572
+			0x6D, 0x73, 0x77, 0x6F,
+			0x72, 0x6B, 0x65, 0x72,
+			// Local Verification Tag: 11223344
 			0x00, 0xAB, 0x41, 0x30,
-			// Peer Verification Tag: 55667788
+			// Remote Verification Tag: 55667788
 			0x03, 0x51, 0x6C, 0x4C,
-			// My Initial TSN: 12345678
+			// Local Initial TSN: 12345678
 			0x00, 0xBC, 0x61, 0x4E,
-			// Peer Initial TSN: 87654321
+			// Remote Initial TSN: 87654321
 			0x05, 0x39, 0x7F, 0xB1,
-			// My Advertised Receiver Window Credit (a_rwnd): 66666666
+			// Remote Advertised Receiver Window Credit (a_rwnd): 66666666
 			0x03, 0xF9, 0x40, 0xAA,
 			// Tie-Tag: 0xABCDEF0011223344
 			0xAB, 0xCD, 0xEF, 0x00,
@@ -216,7 +251,7 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 			// - messageInterleaving: 0
 			// - reconfig: 1
 			// - zeroChecksum: 1
-			// Magic Value 2: 0xAD81
+			// Magic 2: 0xAD81
 			0x00, 0b00001101, 0xAD, 0x81,
 			// Max Outbound Streams: 15000, Max Inbound Streams: 2500
 			0x3A, 0x98, 0x09, 0xC4,
@@ -225,6 +260,10 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		};
 		// clang-format on
 
+		REQUIRE(StateCookie::IsMediasoupStateCookie(buffer3, sizeof(buffer3)) == false);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(buffer3, sizeof(buffer3)) ==
+		  StateCookie::SctpImplementation::MEDIASOUP);
 		REQUIRE(!StateCookie::Parse(buffer3, sizeof(buffer3)));
 	}
 
@@ -240,11 +279,11 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		auto* stateCookie = StateCookie::Factory(
 		  /*buffer*/ FactoryBuffer,
 		  /*bufferLength*/ sizeof(FactoryBuffer),
-		  /*myVerificationTag*/ 6660666,
-		  /*peerVerificationTag*/ 9990999,
-		  /*myInitialTsn*/ 1110111,
-		  /*peerInitialTsn*/ 2220222,
-		  /*myAdvertisedReceiverWindowCredit*/ 999909999,
+		  /*localVerificationTag*/ 6660666,
+		  /*remoteVerificationTag*/ 9990999,
+		  /*localInitialTsn*/ 1110111,
+		  /*remoteInitialTsn*/ 2220222,
+		  /*remoteAdvertisedReceiverWindowCredit*/ 999909999,
 		  /*tieTag*/ 1111222233334444,
 		  negotiatedCapabilities);
 
@@ -258,12 +297,17 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		REQUIRE(stateCookie->GetLength() == StateCookie::StateCookieLength);
 		REQUIRE(stateCookie->GetBufferLength() == StateCookie::StateCookieLength);
 		REQUIRE(stateCookie->IsFrozen() == false);
-		REQUIRE(stateCookie->GetMyVerificationTag() == 6660666);
-		REQUIRE(stateCookie->GetPeerVerificationTag() == 9990999);
-		REQUIRE(stateCookie->GetMyInitialTsn() == 1110111);
-		REQUIRE(stateCookie->GetPeerInitialTsn() == 2220222);
-		REQUIRE(stateCookie->GetMyAdvertisedReceiverWindowCredit() == 999909999);
+		REQUIRE(stateCookie->GetLocalVerificationTag() == 6660666);
+		REQUIRE(stateCookie->GetRemoteVerificationTag() == 9990999);
+		REQUIRE(stateCookie->GetLocalInitialTsn() == 1110111);
+		REQUIRE(stateCookie->GetRemoteInitialTsn() == 2220222);
+		REQUIRE(stateCookie->GetRemoteAdvertisedReceiverWindowCredit() == 999909999);
 		REQUIRE(stateCookie->GetTieTag() == 1111222233334444);
+		REQUIRE(
+		  StateCookie::IsMediasoupStateCookie(stateCookie->GetBuffer(), stateCookie->GetLength()) == true);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(stateCookie->GetBuffer(), stateCookie->GetLength()) ==
+		  StateCookie::SctpImplementation::MEDIASOUP);
 
 		const auto retrievedNegotiatedCapabilities = stateCookie->GetNegotiatedCapabilities();
 
@@ -285,12 +329,19 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		REQUIRE(parsedStateCookie->GetLength() == StateCookie::StateCookieLength);
 		REQUIRE(parsedStateCookie->GetBufferLength() == StateCookie::StateCookieLength);
 		REQUIRE(parsedStateCookie->IsFrozen() == true);
-		REQUIRE(parsedStateCookie->GetMyVerificationTag() == 6660666);
-		REQUIRE(parsedStateCookie->GetPeerVerificationTag() == 9990999);
-		REQUIRE(parsedStateCookie->GetMyInitialTsn() == 1110111);
-		REQUIRE(parsedStateCookie->GetPeerInitialTsn() == 2220222);
-		REQUIRE(parsedStateCookie->GetMyAdvertisedReceiverWindowCredit() == 999909999);
+		REQUIRE(parsedStateCookie->GetLocalVerificationTag() == 6660666);
+		REQUIRE(parsedStateCookie->GetRemoteVerificationTag() == 9990999);
+		REQUIRE(parsedStateCookie->GetLocalInitialTsn() == 1110111);
+		REQUIRE(parsedStateCookie->GetRemoteInitialTsn() == 2220222);
+		REQUIRE(parsedStateCookie->GetRemoteAdvertisedReceiverWindowCredit() == 999909999);
 		REQUIRE(parsedStateCookie->GetTieTag() == 1111222233334444);
+		REQUIRE(
+		  StateCookie::IsMediasoupStateCookie(
+		    parsedStateCookie->GetBuffer(), parsedStateCookie->GetLength()) == true);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(
+		    parsedStateCookie->GetBuffer(), parsedStateCookie->GetLength()) ==
+		  StateCookie::SctpImplementation::MEDIASOUP);
 
 		const auto retrievedParsedNegotiatedCapabilities = parsedStateCookie->GetNegotiatedCapabilities();
 
@@ -302,5 +353,154 @@ SCENARIO("SCTP State Cookie", "[sctp][statecookie]")
 		REQUIRE(retrievedParsedNegotiatedCapabilities.zeroChecksum == false);
 
 		delete parsedStateCookie;
+	}
+
+	SECTION("StateCookie::Write() succeeds")
+	{
+		NegotiatedCapabilities negotiatedCapabilities = { .maxOutboundStreams  = 62000,
+			                                                .maxInboundStreams   = 55555,
+			                                                .partialReliability  = true,
+			                                                .messageInterleaving = true,
+			                                                .reconfig            = true,
+			                                                .zeroChecksum        = false };
+
+		auto* buffer = FactoryBuffer;
+
+		StateCookie::Write(
+		  /*buffer*/ buffer,
+		  /*bufferLength*/ StateCookie::StateCookieLength,
+		  /*localVerificationTag*/ 6660666,
+		  /*remoteVerificationTag*/ 9990999,
+		  /*localInitialTsn*/ 1110111,
+		  /*remoteInitialTsn*/ 2220222,
+		  /*remoteAdvertisedReceiverWindowCredit*/ 999909999,
+		  /*tieTag*/ 1111222233334444,
+		  negotiatedCapabilities);
+
+		// Change values of the original NegotiatedCapabilities to assert that it
+		// doesn't affect the internals of StateCookie.
+		negotiatedCapabilities.partialReliability = false;
+		negotiatedCapabilities.maxOutboundStreams = 1024;
+
+		/* Parse the buffer. */
+
+		auto* stateCookie = StateCookie::Parse(buffer, StateCookie::StateCookieLength);
+
+		REQUIRE(stateCookie);
+		REQUIRE(stateCookie->GetBuffer() == buffer);
+		REQUIRE(stateCookie->GetLength() == StateCookie::StateCookieLength);
+		REQUIRE(stateCookie->GetBufferLength() == StateCookie::StateCookieLength);
+		REQUIRE(stateCookie->IsFrozen() == true);
+		REQUIRE(stateCookie->GetLocalVerificationTag() == 6660666);
+		REQUIRE(stateCookie->GetRemoteVerificationTag() == 9990999);
+		REQUIRE(stateCookie->GetLocalInitialTsn() == 1110111);
+		REQUIRE(stateCookie->GetRemoteInitialTsn() == 2220222);
+		REQUIRE(stateCookie->GetRemoteAdvertisedReceiverWindowCredit() == 999909999);
+		REQUIRE(stateCookie->GetTieTag() == 1111222233334444);
+		REQUIRE(
+		  StateCookie::IsMediasoupStateCookie(stateCookie->GetBuffer(), stateCookie->GetLength()) == true);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(stateCookie->GetBuffer(), stateCookie->GetLength()) ==
+		  StateCookie::SctpImplementation::MEDIASOUP);
+
+		const auto retrievedNegotiatedCapabilities = stateCookie->GetNegotiatedCapabilities();
+
+		REQUIRE(retrievedNegotiatedCapabilities.maxOutboundStreams == 62000);
+		REQUIRE(retrievedNegotiatedCapabilities.maxInboundStreams == 55555);
+		REQUIRE(retrievedNegotiatedCapabilities.partialReliability == true);
+		REQUIRE(retrievedNegotiatedCapabilities.messageInterleaving == true);
+		REQUIRE(retrievedNegotiatedCapabilities.reconfig == true);
+		REQUIRE(retrievedNegotiatedCapabilities.zeroChecksum == false);
+
+		delete stateCookie;
+	}
+
+	SECTION("StateCookie::DetermineSctpImplementation() succeeds")
+	{
+		// usrsctp generated State Cookie.
+		// clang-format off
+		uint8_t buffer1[] =
+		{
+			// Magic 1: 0x4B414D452D425344
+			0x4B, 0x41, 0x4D, 0x45,
+			0x2D, 0x42, 0x53, 0x44,
+			0x11, 0x22, 0x33, 0x44,
+			0x6D, 0x73, 0x77, 0x6F,
+			0x72, 0x6B, 0x65, 0x72,
+			0x11, 0x22, 0x33, 0x44,
+			0x00, 0xAB, 0x41, 0x30,
+			0x03, 0x51, 0x6C, 0x4C,
+			0x00, 0xBC, 0x61, 0x4E,
+			0x11, 0x22, 0x33, 0x44,
+			0x05, 0x39, 0x7F, 0xB1,
+			0x03, 0xF9, 0x40, 0xAA,
+			0xAB, 0xCD, 0xEF, 0x00,
+			0x11, 0x22, 0x33, 0x44,
+			// etc
+		};
+		// clang-format on
+
+		REQUIRE(StateCookie::IsMediasoupStateCookie(buffer1, sizeof(buffer1)) == false);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(buffer1, sizeof(buffer1)) ==
+		  StateCookie::SctpImplementation::USRSCTP);
+
+		// dcSCTP generated State Cookie.
+		// clang-format off
+		uint8_t buffer2[] =
+		{
+			// Magic 1: 0x6463534354503030
+			0x64, 0x63, 0x53, 0x43,
+			0x54, 0x50, 0x30, 0x30,
+			0x5D, 0x0E, 0x21, 0xE4,
+			0x0F, 0xA8, 0x44, 0x3F,
+			0x11, 0x80, 0x89, 0x5D,
+			0x2F, 0x4E, 0x17, 0x1F,
+			0x00, 0x02, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x01, 0x00, 0x01, 0x00,
+		};
+		// clang-format on
+
+		REQUIRE(StateCookie::IsMediasoupStateCookie(buffer2, sizeof(buffer2)) == false);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(buffer2, sizeof(buffer2)) ==
+		  StateCookie::SctpImplementation::DCSCTP);
+
+		// State Cookie generated by unknown implementation.
+		// clang-format off
+		uint8_t buffer3[] =
+		{
+			// Magic 1: 0x1122334455667788
+			0x11, 0x22, 0x33, 0x44,
+			0x55, 0x66, 0x77, 0x88,
+			0x11, 0x80, 0x89, 0x5D,
+			0x2F, 0x4E, 0x17, 0x1F,
+			0x00, 0x02, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x00, 0x00, 0x00, 0x00,
+			0x01, 0x00, 0x01, 0x00,
+		};
+		// clang-format on
+
+		REQUIRE(StateCookie::IsMediasoupStateCookie(buffer3, sizeof(buffer3)) == false);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(buffer3, sizeof(buffer3)) ==
+		  StateCookie::SctpImplementation::UNKNOWN);
+
+		// Too short State Cookie so we don't know.
+		// clang-format off
+		uint8_t buffer4[] =
+		{
+			// Magic 1: 0xAABBCCDD
+			0xAA, 0xBB, 0xCC, 0xDD,
+		};
+		// clang-format on
+
+		REQUIRE(StateCookie::IsMediasoupStateCookie(buffer4, sizeof(buffer4)) == false);
+		REQUIRE(
+		  StateCookie::DetermineSctpImplementation(buffer4, sizeof(buffer4)) ==
+		  StateCookie::SctpImplementation::UNKNOWN);
 	}
 }

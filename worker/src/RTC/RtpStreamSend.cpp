@@ -95,7 +95,7 @@ namespace RTC
 
 		RTC::RtpStream::SetRtx(payloadType, ssrc);
 
-		this->rtxSeq = Utils::Crypto::GetRandomUInt(0u, 0xFFFF);
+		this->rtxSeq = Utils::Crypto::GetRandomUInt32(0u, 0xFFFF);
 	}
 
 	RtpStreamSend::ReceivePacketResult RtpStreamSend::ReceivePacket(
